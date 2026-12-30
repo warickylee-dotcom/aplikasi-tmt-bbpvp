@@ -125,7 +125,7 @@
     function respon(x) { return { getResponseCode: function () { return x.code || 200; }, getContentText: function () { return typeof x.body === 'string' ? x.body : JSON.stringify(x.body); } }; }
     var G = {
       SpreadsheetApp: {
-        openById: function (i) { if (!S.ss[i]) throw new Error('Spreadsheet tidak ditemukan: ' + i); return new Spreadsheet(i); },
+        flush: function () { }, openById: function (i) { if (!S.ss[i]) throw new Error('Spreadsheet tidak ditemukan: ' + i); return new Spreadsheet(i); },
         create: function (n) { var x = id('SS'); S.ss[x] = { nama: n, sheets: {}, urut: [] }; var s = new Spreadsheet(x); s.insertSheet('Sheet1'); return s; },
         getActiveSpreadsheet: function () { return null; }
       },

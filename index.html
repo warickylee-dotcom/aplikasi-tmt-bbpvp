@@ -10,23 +10,28 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="ikon/192.png">
 <link rel="apple-touch-icon" href="ikon/180.png">
-<link rel="stylesheet" href="css/app.css?v=1.0.0">
+<link rel="stylesheet" href="css/app.css?v=1.1.0">
 </head>
 <body>
 <div id="akar"></div>
 <noscript>Aplikasi ini membutuhkan JavaScript.</noscript>
-<script src="js/config.js?v=1.0.0"></script>
-<script src="js/ikon.js?v=1.0.0"></script>
-<script src="js/wilayah.js?v=1.0.0"></script>
-<script src="js/inti.js?v=1.0.0"></script>
-<script src="js/form.js?v=1.0.0"></script>
-<script src="js/cetak.js?v=1.0.0"></script>
-<script src="js/baca.js?v=1.0.0"></script>
-<script src="js/app.js?v=1.0.0"></script>
-<script src="js/hal-program.js?v=1.0.0"></script>
-<script src="js/hal-peserta.js?v=1.0.0"></script>
-<script src="js/hal-admin.js?v=1.0.0"></script>
-<script src="js/portal.js?v=1.0.0"></script>
+<script>
+/* Pembaruan versi: simpanan lama di browser dibuang sekali, lalu halaman dimuat ulang. */
+if ('caches' in window) caches.keys().then(function (k) { var l = k.filter(function (x) { return x.indexOf('tmt-bbpvp-') === 0 && x !== 'tmt-bbpvp-1.1.0'; }), s = 0; try { s = sessionStorage.getItem('tmt_naik') === '1.1.0'; sessionStorage.setItem('tmt_naik', '1.1.0'); } catch (e) { s = 1; } if (l.length) Promise.all(l.map(function (x) { return caches.delete(x); })).then(function () { if (!s) location.reload(); }); }).catch(function () { });
+</script>
+<script src="js/config.js?v=1.1.0"></script>
+<script src="js/ikon.js?v=1.1.0"></script>
+<script src="js/wilayah.js?v=1.1.0"></script>
+<script src="js/inti.js?v=1.1.0"></script>
+<script src="js/form.js?v=1.1.0"></script>
+<script src="js/cetak.js?v=1.1.0"></script>
+<script src="js/baca.js?v=1.1.0"></script>
+<script src="js/app.js?v=1.1.0"></script>
+<script src="js/hal-program.js?v=1.1.0"></script>
+<script src="js/hal-peserta.js?v=1.1.0"></script>
+<script src="js/hal-admin.js?v=1.1.0"></script>
+<script src="js/portal.js?v=1.1.0"></script>
+<script src="js/hal-dokumen.js?v=1.1.0"></script>
 <script>mulaiAplikasi();</script>
 </body>
 </html>

@@ -10,7 +10,7 @@ window.DemoBackend = function (G) {
  *  Tidak ada sandi, token, atau ID rahasia di berkas mana pun:
  *  semuanya disimpan di Script Properties oleh fungsi setup().
  * ===================================================================== */
-var APP = { NAMA: 'Aplikasi TMT BBPVP', INSTANSI: 'BBPVP Medan', VERSI: '1.0.0', TZ: 'Asia/Jakarta', SESI_JAM: 8, ITERASI: 150, SANDI_AWAL: '12345678' };
+var APP = { NAMA: 'Aplikasi TMT BBPVP', INSTANSI: 'BBPVP Medan', VERSI: '1.1.0', TZ: 'Asia/Jakarta', SESI_JAM: 8, ITERASI: 150, SANDI_AWAL: '12345678' };
 
 /* Tipe kolom: tanpa tanda = teks, :n = angka, :b = Ya/Tidak, :j = JSON. Semua sel berformat teks agar angka 0 di depan tidak hilang. */
 var SKEMA = {
@@ -24,12 +24,13 @@ var SKEMA = {
   uang:      { sheet: 'Uang_Saku', modul: 'pelaksanaan', op: 1, kol: 'id,id_program,id_peserta,hadir:n,nominal:n,tgl,catatan' },
   sk:        { sheet: 'SK', modul: 'sk', op: 1, kol: 'id,id_program,status,nomor,paket,tempat,honor:n,uang_hari:n,pks_bbpvp,pks_lpk,tgl_pks,di,tgl,revisi:n,oleh,terbit' },
   arsip:     { sheet: 'Arsip_Cetak', modul: 'cetak', op: 1, kol: 'id,id_program,form,nama,id_file,url,halaman:n,ulang:b,oleh,dibuat' },
-  proglat:   { sheet: 'Proglat', modul: 'proglat', kol: 'id,kode,nama,kejuruan,jenis,metode,tujuan,jabatan,standar,syarat_peserta,syarat_instruktur,jp:n,jp_hari:n,unit:j,penunjang:j,bahan:j,aktif:b,diubah' },
-  lpk:       { sheet: 'LPK', modul: 'master', kol: 'id,jenis,nama,singkatan,alamat,kab,prov,ketua,jabatan,hp,email,aktif:b' },
+  proglat:   { sheet: 'Proglat', modul: 'proglat', kol: 'id,kode,nama,kejuruan,jenis,metode,tujuan,jabatan,standar,syarat_peserta,syarat_instruktur,jp:n,jp_hari:n,unit:j,penunjang:j,bahan:j,aktif:b,diubah,profil' },
+  lpk:       { sheet: 'LPK', modul: 'master', kol: 'id,jenis,nama,singkatan,alamat,kab,prov,ketua,jabatan,hp,email,aktif:b,kop' },
   pejabat:   { sheet: 'Pejabat', modul: 'master', kol: 'id,nama,nip,peran,jabatan,aktif:b' },
   instruktur:{ sheet: 'Instruktur', modul: 'master', kol: 'id,kode,nama,nip,nik,tampil,unit_kerja,kejuruan,jenis,hp,email,aktif:b' },
   tim:       { sheet: 'Tim_Penyelenggara', modul: 'master', kol: 'id,urut:n,nama,nip,jabatan,peran,aktif:b' },
   hukum:     { sheet: 'Dasar_Hukum', modul: 'master', kol: 'id,urut:n,teks,aktif:b' },
+  proposal:  { sheet: 'Proposal', modul: 'proposal', kol: 'id,id_lpk,id_proglat,nama,bidang,nomor,tgl,lokasi,sarana:j,prasarana:j,gambar:j,program:j,sdm,peserta:n,penempatan,sasaran,status,dibuat_oleh,dibuat,diubah' },
   laporan:   { sheet: 'Laporan', modul: 'laporan', kol: 'id,nama,sumber,kolom:j,saring:j' },
   form:      { sheet: 'Form_Template', modul: 'studio', kol: 'id,kode_dok,terbit,tgl_terbit,margin:n,opsi:j' },
   aset:      { sheet: 'Aset', modul: 'studio', kol: 'id,nama,data' },
@@ -45,9 +46,9 @@ var SKEMA = {
 /* l=lihat t=tambah u=ubah h=hapus. Superadmin selalu boleh semua. */
 var PERAN_AWAL = [
   { id: 'superadmin', nama: 'Superadmin', izin: { semua: 'ltuh' } },
-  { id: 'admin', nama: 'Admin TMT', izin: { dashboard: 'l', proglat: 'ltuh', program: 'ltuh', peserta: 'ltuh', nik: 'lu', pelaksanaan: 'ltuh', sk: 'ltuh', cetak: 'ltuh', master: 'ltuh', laporan: 'ltuh', pengaturan: 'l', panduan: 'l' } },
+  { id: 'admin', nama: 'Admin TMT', izin: { dashboard: 'l', proglat: 'ltuh', program: 'ltuh', peserta: 'ltuh', nik: 'lu', pelaksanaan: 'ltuh', sk: 'ltuh', proposal: 'ltuh', cetak: 'ltuh', master: 'ltuh', laporan: 'ltuh', pengaturan: 'l', panduan: 'l' } },
   { id: 'penjab', nama: 'Penjab Kelas', izin: { dashboard: 'l', program: 'l', peserta: 'l', pelaksanaan: 'ltuh', cetak: 'lt', panduan: 'l' } },
-  { id: 'pimpinan', nama: 'Pimpinan', izin: { dashboard: 'l', proglat: 'l', program: 'l', peserta: 'l', pelaksanaan: 'l', sk: 'l', cetak: 'l', laporan: 'l', panduan: 'l' } }
+  { id: 'pimpinan', nama: 'Pimpinan', izin: { dashboard: 'l', proglat: 'l', program: 'l', peserta: 'l', pelaksanaan: 'l', sk: 'l', proposal: 'l', cetak: 'l', laporan: 'l', panduan: 'l' } }
 ];
 
 var ATUR_AWAL = {
@@ -90,6 +91,7 @@ function doPost(e) {
   var t0 = Date.now(), req, res;
   try { req = JSON.parse(e.postData.contents); } catch (x) { return json_({ sukses: false, kode: 'VALIDASI', pesan: 'Format permintaan tidak valid.' }); }
   try {
+    if (prop_('SKEMA_V') !== APP.VERSI && prop_('ID_SS')) mutakhirkan_();
     var a = AKSI[req.aksi];
     if (!a) throw galat_('VALIDASI', 'Aksi tidak dikenal: ' + String(req.aksi).slice(0, 40));
     var u = a.publik ? null : sesi_(req.token);
@@ -108,7 +110,8 @@ function doPost(e) {
   res.ms = Date.now() - t0; res.v = APP.VERSI;
   return json_(res);
 }
-function doGet() { return json_({ sukses: true, data: { aplikasi: APP.NAMA, versi: APP.VERSI, siap: !!prop_('ID_SS') } }); }
+/* ?w=1 dipanggil halaman masuk: menyiapkan data di cache selagi pengguna mengetik. */
+function doGet(e) { if (e && e.parameter && e.parameter.w) { try { panaskan_(TABEL_BOOT); } catch (x) { /* hanya percepatan */ } } return json_({ sukses: true, data: { aplikasi: APP.NAMA, versi: APP.VERSI, siap: !!prop_('ID_SS') } }); }
 function json_(o) { return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON); }
 function galat_(kode, pesan) { var e = new Error(pesan); e.kode = kode; return e; }
 
@@ -122,6 +125,8 @@ var CacheX = {
   SZ: 90000,
   get: function (k) { try { var c = CacheService.getScriptCache(), h = c.get(k); if (h == null) return null; if (h.indexOf('__p:') !== 0) return JSON.parse(h);
     var n = +h.slice(4), ks = [], s = ''; for (var i = 0; i < n; i++) ks.push(k + '#' + i); var p = c.getAll(ks); for (i = 0; i < n; i++) { if (p[ks[i]] == null) return null; s += p[ks[i]]; } return JSON.parse(s); } catch (e) { return null; } },
+  /* beberapa kunci sekaligus: jauh lebih cepat daripada membaca satu per satu */
+  banyak: function (ks) { var r = {}; try { var c = CacheService.getScriptCache(), h = c.getAll(ks), pt = [], n = {}; ks.forEach(function (k) { if (h[k] == null) return; if (h[k].indexOf('__p:') !== 0) { r[k] = JSON.parse(h[k]); return; } n[k] = +h[k].slice(4); for (var i = 0; i < n[k]; i++) pt.push(k + '#' + i); }); if (pt.length) { var p = c.getAll(pt); Object.keys(n).forEach(function (k) { var s = ''; for (var i = 0; i < n[k]; i++) { if (p[k + '#' + i] == null) return; s += p[k + '#' + i]; } r[k] = JSON.parse(s); }); } } catch (e) { /* baca biasa */ } return r; },
   put: function (k, v, ttl) { try { var s = JSON.stringify(v), c = CacheService.getScriptCache(); if (s.length <= this.SZ) { c.put(k, s, ttl); return; }
     var n = Math.ceil(s.length / this.SZ), m = {}; if (n > 40) return; for (var i = 0; i < n; i++) m[k + '#' + i] = s.substr(i * this.SZ, this.SZ); c.putAll(m, ttl); c.put(k, '__p:' + n, ttl); } catch (e) { /* cache hanya percepatan */ } }
 };
@@ -146,6 +151,8 @@ function muat_(t) {
   }
   return (_DB[t] = { r: hit, n0: hit.length, ix: null });
 }
+/* Muat banyak tabel dengan satu kali baca cache. */
+function panaskan_(ts) { var ks = {}; ts.forEach(function (t) { if (!_DB[t]) ks['t_' + t + '_' + versi_('t_' + t)] = t; }); var h = CacheX.banyak(Object.keys(ks)); Object.keys(h).forEach(function (k) { _DB[ks[k]] = { r: h[k], n0: h[k].length, ix: null }; }); ts.forEach(function (t) { muat_(t); }); }
 function ix_(d) { if (!d.ix) { d.ix = {}; d.r.forEach(function (o, i) { d.ix[o.id] = i; }); } return d.ix; }
 var DB = {
   semua: function (t) { return muat_(t).r; },
@@ -170,8 +177,10 @@ function flush_() {
     }
     d.n0 = d.r.length;
   });
-  if (_LOG.length) { var sl = ss_().getSheetByName(SKEMA.log.sheet); tulis_(sl, sl.getLastRow() + 1, _LOG, 7); _LOG = []; naikkan_(['t_log']); }
-  if (ts.length) { naikkan_(ts.map(function (t) { return 't_' + t; }).concat(['data'])); ts.forEach(function (t) { CacheX.put('t_' + t + '_' + versi_('t_' + t), _DB[t].r, 21600); }); }
+  var adaLog = _LOG.length; if (adaLog) { var sl = ss_().getSheetByName(SKEMA.log.sheet); tulis_(sl, sl.getLastRow() + 1, _LOG, 7); _LOG = []; }
+  if (ts.length || adaLog) SpreadsheetApp.flush();                    // pastikan tertulis sebelum kunci dilepas
+  if (!ts.length && adaLog) naikkan_(['t_log']);
+  if (ts.length) { naikkan_(ts.map(function (t) { return 't_' + t; }).concat(adaLog ? ['data', 't_log'] : ['data'])); ts.forEach(function (t) { CacheX.put('t_' + t + '_' + versi_('t_' + t), _DB[t].r, 21600); }); }
   _PEND = {};
 }
 function tulis_(sh, baris, isi, nk) { if (!isi.length) return; var perlu = baris + isi.length - 1, mx = sh.getMaxRows(); if (perlu > mx) { sh.insertRowsAfter(mx, perlu - mx + 200); sh.getRange(mx + 1, 1, perlu - mx + 200, nk).setNumberFormat('@'); } sh.getRange(baris, 1, isi.length, nk).setValues(isi); }
@@ -195,10 +204,12 @@ function sesi_(tok) {
   var b = p[0]; while (b.length % 4) b += '='; var o = JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(b)).getDataAsString());
   if (o.x < Date.now()) throw galat_('AUTH', 'Sesi berakhir. Silakan masuk lagi.');
   var u = DB.ambil('pengguna', o.i); if (!u || !u.aktif) throw galat_('AUTH', 'Akun tidak aktif.');
+  if (CacheService.getScriptCache().get('kel_' + p[1].slice(0, 40))) throw galat_('AUTH', 'Sesi sudah diakhiri. Silakan masuk lagi.');
   if (o.t < Number(prop_('CABUT_' + u.id, 0))) throw galat_('AUTH', 'Sesi sudah dicabut. Silakan masuk lagi.');
-  return { id: u.id, nama: u.nama, peran: u.peran, ganti: u.ganti, id_instruktur: u.id_instruktur, segar: Date.now() - o.t > APP.SESI_JAM * 1800e3 };
+  return { id: u.id, nama: u.nama, peran: u.peran, ganti: u.ganti, id_instruktur: u.id_instruktur, tk: p[1].slice(0, 40), segar: Date.now() - o.t > APP.SESI_JAM * 1800e3 };
 }
-function izin_(u, modul, op) { if (u.peran === 'superadmin') return true; var p = DB.ambil('peran', u.peran); return !!p && String((p.izin || {})[modul] || '').indexOf(op) > -1; }
+/* Peran lama belum punya izin Proposal: sementara mengikuti izin SK sampai diatur sendiri. */
+function izin_(u, modul, op) { if (u.peran === 'superadmin') return true; var p = DB.ambil('peran', u.peran); if (modul === 'proposal' && p && (p.izin || {}).proposal === undefined) modul = 'sk'; return !!p && String((p.izin || {})[modul] || '').indexOf(op) > -1; }
 function wajib_(u, modul, op) { if (!izin_(u, modul, op)) throw galat_('IZIN', 'Peran Anda tidak punya izin untuk tindakan ini.'); }
 
 /* ---------- Pembantu ---------- */
@@ -231,14 +242,20 @@ function simpanFoto_(oleh, p, d) {
   return DB.tambah('foto', { id: /^FOT-[\w-]{6,40}$/.test(d.id || '') && !DB.ambil('foto', d.id) ? d.id : '', id_program: p.id, kategori: d.kategori, jenis: String(d.jenis || '').slice(0, 30), id_peserta: d.id_peserta || '', tgl: d.tgl, urut: n + 1, id_file: f.getId(), w: d.w || 0, h: d.h || 0, oleh: oleh, dibuat: kini_() });
   });
 }
+/* Gambar sarana prasarana proposal: berkas di Drive, keterangannya memakai tabel dokumentasi dengan kategori Proposal. */
+function unggahGambarProposal_(u, d) {
+  wajib_(u, 'proposal', 't'); var p = DB.ambil('proposal', d.id_proposal); if (!p) throw galat_('KONFLIK', 'Simpan proposal dulu, lalu unggah gambarnya.'); if (!/^data:image\/(jpeg|png|webp);base64,/.test(d.b64 || '')) throw galat_('VALIDASI', 'Berkas bukan gambar.'); if (d.b64.length > 2000000) throw galat_('VALIDASI', 'Gambar terlalu besar.');
+  var f = folder_(['Proposal', p.nama + ' - ' + p.id]).createFile(blob_(d.b64, 'image/jpeg', 'Gambar ' + Date.now() + '.jpg'));
+  return kunci_(function () { return DB.tambah('foto', { id: /^FOT-[\w-]{6,40}$/.test(d.id || '') && !DB.ambil('foto', d.id) ? d.id : '', id_program: p.id, kategori: 'Proposal', tgl: hariIni_(), urut: 1, id_file: f.getId(), w: d.w || 0, h: d.h || 0, oleh: u.id, dibuat: kini_() }); });
+}
 function programSaya_(u, id) { var p = DB.ambil('program', id), lk = lingkup_(u); if (!p) throw galat_('KONFLIK', 'Program tidak ditemukan.'); if (lk && !lk[id]) throw galat_('IZIN', 'Program ini tidak ditugaskan kepada Anda.'); return p; }
 function unggahFoto_(u, d) { wajib_(u, 'pelaksanaan', 't'); var p = programSaya_(u, d.id_program); return simpanFoto_(u.id, p, d); }
 function bacaFoto_(fs) { return fs.map(function (f) { try { var b = DriveApp.getFileById(f.id_file).getBlob(); return { id: f.id, data: 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes()) }; } catch (e) { return { id: f.id, data: '' }; } }); }
-function ambilFoto_(u, d) { var lk = lingkup_(u); if (!izin_(u, 'pelaksanaan', 'l') && !izin_(u, 'cetak', 'l')) throw galat_('IZIN', 'Tidak punya izin melihat foto.'); return bacaFoto_((d.ids || []).slice(0, 12).map(function (i) { return DB.ambil('foto', i); }).filter(function (f) { return f && (!lk || lk[f.id_program]); })); }
+function ambilFoto_(u, d) { var lk = lingkup_(u); if (!izin_(u, 'pelaksanaan', 'l') && !izin_(u, 'cetak', 'l') && !izin_(u, 'proposal', 'l')) throw galat_('IZIN', 'Tidak punya izin melihat foto.'); return bacaFoto_((d.ids || []).slice(0, 12).map(function (i) { return DB.ambil('foto', i); }).filter(function (f) { return f && (!lk || lk[f.id_program]); })); }
 function buangFoto_(fs) { fs.forEach(function (f) { try { DriveApp.getFileById(f.id_file).setTrashed(true); } catch (e) { /* sudah tidak ada */ } }); }
 function ubahFoto_(u, d) {
   (d.urut || []).forEach(function (o) { var f = DB.ambil('foto', o.id); if (f) { wajib_(u, 'pelaksanaan', 'u'); programSaya_(u, f.id_program); DB.ubah('foto', o.id, { urut: o.urut, jenis: o.jenis, tgl: tgl_(o.tgl) ? o.tgl : undefined }); } });
-  var h = (d.hapus || []).map(function (i) { return DB.ambil('foto', i); }).filter(Boolean); if (h.length) { wajib_(u, 'pelaksanaan', 'h'); h.forEach(function (f) { programSaya_(u, f.id_program); }); buangFoto_(h); DB.hapus('foto', h.map(function (f) { return f.id; })); }
+  var h = (d.hapus || []).map(function (i) { return DB.ambil('foto', i); }).filter(Boolean); if (h.length) { h.forEach(function (f) { if (f.kategori === 'Proposal') return wajib_(u, 'proposal', 'u'); wajib_(u, 'pelaksanaan', 'h'); programSaya_(u, f.id_program); }); buangFoto_(h); DB.hapus('foto', h.map(function (f) { return f.id; })); }
 }
 function hapusFotoProgram_(u, d) { wajib_(u, 'pelaksanaan', 'h'); programSaya_(u, d.id); var f = DB.cari('foto', function (x) { return x.id_program === d.id; }); buangFoto_(f); DB.hapus('foto', f.map(function (x) { return x.id; })); log_(u, 'hapus foto program', d.id, f.length + ' foto'); return { n: f.length }; }
 
@@ -295,7 +312,7 @@ function prosesAntrean_() {
   kunci_(function () { ambil.forEach(function (n) { DB.ubah('notif', n.id, hasil[n.id] ? { status: n.coba >= 2 ? 'Gagal' : 'Antre', galat: hasil[n.id] } : { status: 'Terkirim', galat: '', dikirim: kini_() }); }); }); return { kirim: ambil.filter(function (n) { return !hasil[n.id]; }).length, gagal: ambil.filter(function (n) { return hasil[n.id]; }).length };
 }
 /** Pemicu tiap 5 menit: kirim antrean dan jaga cache tetap terisi. */
-function pemicuMenit() { TABEL_BOOT.forEach(function (t) { muat_(t); }); muat_('alumni'); prosesAntrean_(); }
+function pemicuMenit() { panaskan_(TABEL_BOOT); muat_('alumni'); prosesAntrean_(); }
 /** Pemicu harian pukul 07.00: pengingat batas link dan Tutup Periode. */
 function pemicuHarian() {
   kunci_(function () {
@@ -400,7 +417,7 @@ function portalAmbilFoto_(d) { var p = portalProgram_(d.t); return bacaFoto_((d.
  *  Data.gs — bootstrap, simpan data (satu paket = satu transaksi), aturan
  *  per tabel, persetujuan NIK, SK, alumni, dan akun.
  * ===================================================================== */
-var TABEL_BOOT = ['program', 'peserta', 'unit', 'jadwal', 'nilai', 'bahan', 'foto', 'uang', 'sk', 'arsip', 'proglat', 'lpk', 'pejabat', 'instruktur', 'tim', 'hukum', 'laporan', 'form', 'aset', 'atur', 'peran', 'pengguna', 'periode'];
+var TABEL_BOOT = ['program', 'peserta', 'unit', 'jadwal', 'nilai', 'bahan', 'foto', 'uang', 'sk', 'arsip', 'proglat', 'lpk', 'pejabat', 'instruktur', 'tim', 'hukum', 'proposal', 'laporan', 'form', 'aset', 'atur', 'peran', 'pengguna', 'periode'];
 var REFERENSI = { lpk: 1, pejabat: 1, instruktur: 1, tim: 1, hukum: 1, form: 1, aset: 1, atur: 1, peran: 1 };   // dibutuhkan semua peran untuk menggambar form
 
 /* Penjab Kelas hanya melihat program yang menautkan namanya. */
@@ -420,7 +437,7 @@ function tampak_(u, t, o, lk) {
 function bersih_(t, o) { if (t !== 'pengguna') return o; var c = {}; Object.keys(o).forEach(function (k) { if (k !== 'hash' && k !== 'salt') c[k] = o[k]; }); return c; }
 function boot_(u) {
   var k = 'boot_' + versi_('data') + '_' + u.id, hit = CacheX.get(k); if (hit) return hit;
-  var lk = lingkup_(u), out = { rev: versi_('data'), saya: { id: u.id, nama: u.nama, peran: u.peran, ganti: !!u.ganti, id_instruktur: u.id_instruktur }, t: {} };
+  panaskan_(TABEL_BOOT); var lk = lingkup_(u), out = { rev: versi_('data'), saya: { id: u.id, nama: u.nama, peran: u.peran, ganti: !!u.ganti, id_instruktur: u.id_instruktur }, t: {} };
   TABEL_BOOT.forEach(function (t) { if (SKEMA[t].besar) return; out.t[t] = DB.semua(t).filter(function (o) { return tampak_(u, t, o, lk); }).map(function (o) { return bersih_(t, o); }); });
   CacheX.put(k, out, 21600); return out;
 }
@@ -450,6 +467,7 @@ var ATURAN = {
   nilai: function (b, l) { antreanKosong_(gabung_(l, b).id_program); b.diubah = kini_(); },
   uang: function (b, l) { var g = gabung_(l, b); antreanKosong_(g.id_program); if (g.nominal < 0) throw galat_('VALIDASI', 'Nominal tidak boleh minus.'); },
   sk: function (b, l) { if (l && (l.status === 'Terbit' || l.status === 'Perlu Revisi')) throw galat_('KONFLIK', 'SK sudah terbit dan terkunci. Batalkan terbit untuk mengubahnya.'); b.status = b.status === 'Konsep' ? 'Konsep' : 'Tidak dipakai'; delete b.revisi; delete b.terbit; delete b.oleh; },
+  proposal: function (b, l, u) { var g = gabung_(l, b); if (!g.nama) throw galat_('VALIDASI', 'Program pelatihan wajib dipilih.'); if (g.id_lpk && !DB.ambil('lpk', g.id_lpk)) throw galat_('VALIDASI', 'LPK / Industri tidak ditemukan.'); if (!l) { b.dibuat = kini_(); b.dibuat_oleh = u.id; } b.diubah = kini_(); },
   instruktur: function (b, l) { var g = gabung_(l, b); if (!g.nama) throw galat_('VALIDASI', 'Nama instruktur wajib diisi.'); if (g.nik && !/^\d{16}$/.test(g.nik)) throw galat_('VALIDASI', 'NIK instruktur harus 16 digit.'); },
   peran: function (b, l, u) { if (u.peran !== 'superadmin') throw galat_('IZIN', 'Hanya superadmin yang mengatur peran.'); if (b.id === 'superadmin') throw galat_('VALIDASI', 'Peran superadmin tidak bisa diubah.'); }
 };
@@ -504,7 +522,7 @@ function simpan_(u, d) {
     if (o.h && o.h.length) {
       wajib_(u, sk.modul, 'h');
       o.h.forEach(function (id) { var l = DB.ambil(t, id); if (!l) return; if (lk && sk.op && !lk[t === 'program' ? id : l.id_program]) throw galat_('IZIN', 'Program ini tidak ditugaskan kepada Anda.'); if (sk.op && l.id_program) kena[l.id_program] = 1; if (t === 'peran' && (PERAN_AWAL.some(function (p) { return p.id === id; }) || DB.semua('pengguna').some(function (p) { return p.peran === id; }))) throw galat_('VALIDASI', 'Peran bawaan atau yang masih dipakai tidak bisa dihapus.'); });
-      if (t === 'program') hapusProgram_(o.h); else if (t === 'peserta') o.h.forEach(function (id) { DB.ubah('peserta', id, { status: 'Dihapus', diubah: kini_() }); }); else DB.hapus(t, o.h);
+      if (t === 'proposal') { var fg = DB.cari('foto', function (f) { return o.h.indexOf(f.id_program) > -1; }); buangFoto_(fg); DB.hapus('foto', fg.map(function (f) { return f.id; })); } if (t === 'program') hapusProgram_(o.h); else if (t === 'peserta') o.h.forEach(function (id) { DB.ubah('peserta', id, { status: 'Dihapus', diubah: kini_() }); }); else DB.hapus(t, o.h);
     }
     log_(u, 'simpan ' + sk.sheet, (o.u || []).map(function (x) { return x.id; }).concat(o.h || []).slice(0, 5).join(','), (o.u || []).length + ' disimpan, ' + (o.h || []).length + ' dihapus');
   });
@@ -515,6 +533,19 @@ function simpan_(u, d) {
 function tandaiBerubah_(pid, inti) {
   DB.cari('arsip', function (a) { return a.id_program === pid && !a.ulang; }).forEach(function (a) { DB.ubah('arsip', a.id, { ulang: true }); });
   if (inti) DB.cari('sk', function (s) { return s.id_program === pid && s.status === 'Terbit'; }).forEach(function (s) { DB.ubah('sk', s.id, { status: 'Perlu Revisi' }); });
+}
+/* Banyak peserta sekali kirim: tiap baris dinilai sendiri, yang salah dilaporkan tanpa membatalkan yang lain. */
+function simpanPeserta_(u, d) {
+  wajib_(u, 'peserta', 't'); var p = DB.ambil('program', d.id_program), lk = lingkup_(u), ok = 0; if (!p) throw galat_('VALIDASI', 'Program tidak ditemukan.'); if (lk && !lk[p.id]) throw galat_('IZIN', 'Program ini tidak ditugaskan kepada Anda.'); if ((d.peserta || []).length > 300) throw galat_('VALIDASI', 'Paling banyak 300 peserta sekali unggah.');
+  var hasil = (d.peserta || []).map(function (b0) { var b = { id_program: p.id }; kolom_('peserta').forEach(function (c) { if (b0[c.n] !== undefined && c.n !== 'id_program' && c.n !== 'status') b[c.n] = b0[c.n]; }); if (!/^[A-Za-z0-9_.\-]{1,60}$/.test(b.id || '') || DB.ambil('peserta', b.id)) delete b.id; try { ATURAN.peserta(b, null, u); DB.tambah('peserta', b); ok++; return { nama: b.nama, ok: true, status: b.status }; } catch (e) { if (!e.kode) throw e; return { nama: b.nama, ok: false, pesan: e.message }; } });
+  if (ok) { tandaiBerubah_(p.id, true); log_(u, 'unggah peserta', p.id, ok + ' disimpan'); } return { hasil: hasil, ok: ok };
+}
+/* Reset aplikasi. Proglat, program, unit kompetensi, dan bahan tidak pernah dihapus; akun, peran, dan pengaturan juga tetap. */
+var BISA_RESET = ['peserta', 'jadwal', 'nilai', 'foto', 'uang', 'sk', 'arsip', 'proposal', 'alumni', 'periode', 'laporan', 'notif', 'log', 'lpk', 'pejabat', 'instruktur', 'tim', 'hukum'];
+function resetData_(u, d) {
+  if (d.ketik !== 'HAPUS SEMUA') throw galat_('VALIDASI', 'Ketik HAPUS SEMUA untuk melanjutkan.'); var r = {}, t0 = (d.tabel || []).filter(function (t) { return BISA_RESET.indexOf(t) > -1; }); if (!t0.length) throw galat_('VALIDASI', 'Pilih data yang akan dihapus.');
+  t0.forEach(function (t) { var s = DB.semua(t); if (t === 'foto') { s = s.filter(function (f) { return f.kategori !== 'Proposal'; }); buangFoto_(s); } if (t === 'proposal') { var g = DB.cari('foto', function (f) { return f.kategori === 'Proposal'; }); buangFoto_(g); DB.hapus('foto', g.map(function (f) { return f.id; })); } r[t] = s.length; if (s.length) DB.hapus(t, s.map(function (o) { return o.id; })); });
+  log_(u, 'reset data aplikasi', '', JSON.stringify(r)); return r;
 }
 function hapusProgram_(ids) {
   var m = {}; ids.forEach(function (i) { m[i] = 1; }); buangFoto_(DB.cari('foto', function (f) { return m[f.id_program]; }));
@@ -575,9 +606,10 @@ function hapusPengguna_(u, d) { if (d.id === u.id) throw galat_('VALIDASI', 'Tid
 
 /* ---------- Daftar aksi. tulis = memakai kunci & transaksi; publik = tanpa login; super = hanya superadmin ---------- */
 var AKSI = {
-  masuk: { publik: 1, fn: masukAkun_ }, keluar: { bebas: 1, fn: function (u) { setProp_('CABUT_' + u.id, Date.now()); } }, gantiSandi: { bebas: 1, tulis: 1, fn: gantiSandi_ },
+  masuk: { publik: 1, fn: masukAkun_ }, keluar: { bebas: 1, fn: function (u) { CacheService.getScriptCache().put('kel_' + u.tk, '1', 21600); } }, gantiSandi: { bebas: 1, tulis: 1, fn: gantiSandi_ },
   bootstrap: { bebas: 1, fn: function (u, d) { return d.rev && d.rev === versi_('data') ? { sama: true } : boot_(u); } },
-  simpan: { tulis: 1, fn: simpan_ }, putuskanNik: { tulis: 1, fn: putuskanNik_ }, aksiLink: { tulis: 1, fn: aksiLink_ },
+  simpan: { tulis: 1, fn: simpan_ }, simpanPeserta: { tulis: 1, fn: simpanPeserta_ }, resetData: { tulis: 1, super: 1, fn: resetData_ },
+  unggahGambarProposal: { delta: 1, fn: function (u, d) { return unggahGambarProposal_(u, d); } }, putuskanNik: { tulis: 1, fn: putuskanNik_ }, aksiLink: { tulis: 1, fn: aksiLink_ },
   terbitkanSK: { tulis: 1, fn: terbitkanSK_ }, batalTerbitSK: { tulis: 1, fn: batalSK_ },
   cariAlumni: { fn: cariAlumni_ }, imporAlumni: { tulis: 1, fn: imporAlumni_ }, hapusAlumni: { tulis: 1, fn: hapusAlumni_ }, daftarLog: { fn: daftarLog_ },
   simpanPengguna: { tulis: 1, super: 1, fn: simpanPengguna_ }, aturUlangSandi: { tulis: 1, super: 1, fn: aturUlangSandi_ }, hapusPengguna: { tulis: 1, super: 1, fn: hapusPengguna_ },
@@ -599,20 +631,29 @@ var AKSI = {
  *  Aman dijalankan ulang: tidak menimpa data, sandi, atau kunci yang sudah ada;
  *  hanya menambah sheet atau kolom baru.
  * ===================================================================== */
+function skema_(ss) {
+  Object.keys(SKEMA).forEach(function (t) {
+    var ko = kolom_(t).map(function (c) { return c.n; }), sh = ss.getSheetByName(SKEMA[t].sheet);
+    if (!sh) { sh = ss.insertSheet(SKEMA[t].sheet); sh.getRange(1, 1, sh.getMaxRows(), Math.min(ko.length, sh.getMaxColumns())).setNumberFormat('@'); }
+    if (ko.length > sh.getMaxColumns()) { var mc = sh.getMaxColumns(); sh.insertColumnsAfter(mc, ko.length - mc); sh.getRange(1, mc + 1, sh.getMaxRows(), ko.length - mc).setNumberFormat('@'); }
+    var lama = sh.getLastColumn(); if (lama && ko.length > lama) sh.getRange(1, lama + 1, sh.getMaxRows(), ko.length - lama).setNumberFormat('@');
+    sh.getRange(1, 1, 1, ko.length).setValues([ko]).setFontWeight('bold').setBackground('#17334C').setFontColor('#FFFFFF'); sh.setFrozenRows(1);
+  });
+}
+/* Setelah versi baru dipasang: sheet dan kolom baru ditambahkan otomatis sekali. Isi yang sudah ada tidak disentuh. */
+function mutakhirkan_() {
+  var l = LockService.getScriptLock(); if (!l.tryLock(25000)) throw galat_('SIBUK', 'Server sedang memperbarui database.');
+  try { if (PropertiesService.getScriptProperties().getProperty('SKEMA_V') !== APP.VERSI) { skema_(ss_()); SpreadsheetApp.flush(); bersihkanCache(); setProp_('SKEMA_V', APP.VERSI); } else _PROP = null; } finally { l.releaseLock(); }
+}
 function setup() {
   var P = PropertiesService.getScriptProperties(); _PROP = null;
   if (!prop_('KUNCI_SESI')) setProp_('KUNCI_SESI', acak_(64));
   if (!prop_('ID_FOLDER')) setProp_('ID_FOLDER', DriveApp.createFolder('TMT BBPVP').getId());
   if (!prop_('ID_SS')) { var s = SpreadsheetApp.create('Database Aplikasi TMT BBPVP'); setProp_('ID_SS', s.getId()); try { DriveApp.getFileById(s.getId()).moveTo(DriveApp.getFolderById(prop_('ID_FOLDER'))); } catch (e) { /* tetap di Drive utama */ } }
   var ss = ss_();
-  Object.keys(SKEMA).forEach(function (t) {
-    var ko = kolom_(t).map(function (c) { return c.n; }), sh = ss.getSheetByName(SKEMA[t].sheet);
-    if (!sh) { sh = ss.insertSheet(SKEMA[t].sheet); sh.getRange(1, 1, sh.getMaxRows(), Math.min(ko.length, sh.getMaxColumns())).setNumberFormat('@'); }
-    if (ko.length > sh.getMaxColumns()) { var mc = sh.getMaxColumns(); sh.insertColumnsAfter(mc, ko.length - mc); sh.getRange(1, mc + 1, sh.getMaxRows(), ko.length - mc).setNumberFormat('@'); }
-    sh.getRange(1, 1, 1, ko.length).setValues([ko]).setFontWeight('bold').setBackground('#17334C').setFontColor('#FFFFFF'); sh.setFrozenRows(1);
-  });
+  skema_(ss);
   var kosong = ss.getSheetByName('Sheet1') || ss.getSheetByName('Sheet 1'); if (kosong && ss.getSheets().length > 1) ss.deleteSheet(kosong);
-  bersihkanCache();
+  bersihkanCache(); setProp_('SKEMA_V', APP.VERSI);
   kunci_(function () {
     PERAN_AWAL.forEach(function (p) { if (!DB.ambil('peran', p.id)) DB.tambah('peran', p); });
     Object.keys(ATUR_AWAL).forEach(function (k) { if (!DB.ambil('atur', k)) DB.tambah('atur', { id: k, nilai: ATUR_AWAL[k] }); });

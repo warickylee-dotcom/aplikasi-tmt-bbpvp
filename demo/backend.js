@@ -10,7 +10,7 @@ window.DemoBackend = function (G) {
  *  Tidak ada sandi, token, atau ID rahasia di berkas mana pun:
  *  semuanya disimpan di Script Properties oleh fungsi setup().
  * ===================================================================== */
-var APP = { NAMA: 'Aplikasi TMT BBPVP', INSTANSI: 'BBPVP Medan', VERSI: '1.1.0', TZ: 'Asia/Jakarta', SESI_JAM: 8, ITERASI: 150, SANDI_AWAL: '12345678' };
+var APP = { NAMA: 'Aplikasi TMT BBPVP', INSTANSI: 'BBPVP Medan', VERSI: '1.2.0', TZ: 'Asia/Jakarta', SESI_JAM: 8, ITERASI: 150, SANDI_AWAL: '12345678' };
 
 /* Tipe kolom: tanpa tanda = teks, :n = angka, :b = Ya/Tidak, :j = JSON. Semua sel berformat teks agar angka 0 di depan tidak hilang. */
 var SKEMA = {
@@ -59,7 +59,7 @@ var ATUR_AWAL = {
   hapus_foto_otomatis: 'Tidak', pengingat_periode: 'bulanan', wa_aktif: 'Tidak', email_aktif: 'Tidak', notif_matriks: '', wa_jeda: '3-8', dashboard: '', ai_urutan: '[]'
 };
 /* Pengaturan yang boleh dilihat portal LPK (tanpa login). */
-var ATUR_PUBLIK = ['nama_app', 'instansi', 'teks_jalan', 'kontak_admin', 'brand', 'corak'];
+var ATUR_PUBLIK = ['nama_app', 'instansi', 'teks_jalan', 'kontak_admin', 'brand', 'corak', 'teks_app'];
 
 /* Kejadian yang memicu pesan. wa/email = bawaan, bisa diubah di Pengaturan > Notifikasi. */
 var KEJADIAN = {
@@ -250,8 +250,9 @@ function unggahGambarProposal_(u, d) {
 }
 function programSaya_(u, id) { var p = DB.ambil('program', id), lk = lingkup_(u); if (!p) throw galat_('KONFLIK', 'Program tidak ditemukan.'); if (lk && !lk[id]) throw galat_('IZIN', 'Program ini tidak ditugaskan kepada Anda.'); return p; }
 function unggahFoto_(u, d) { wajib_(u, 'pelaksanaan', 't'); var p = programSaya_(u, d.id_program); return simpanFoto_(u.id, p, d); }
-function bacaFoto_(fs) { return fs.map(function (f) { try { var b = DriveApp.getFileById(f.id_file).getBlob(); return { id: f.id, data: 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes()) }; } catch (e) { return { id: f.id, data: '' }; } }); }
-function ambilFoto_(u, d) { var lk = lingkup_(u); if (!izin_(u, 'pelaksanaan', 'l') && !izin_(u, 'cetak', 'l') && !izin_(u, 'proposal', 'l')) throw galat_('IZIN', 'Tidak punya izin melihat foto.'); return bacaFoto_((d.ids || []).slice(0, 12).map(function (i) { return DB.ambil('foto', i); }).filter(function (f) { return f && (!lk || lk[f.id_program]); })); }
+/* kecil = gambar mini dari Drive untuk daftar foto; ukuran penuh hanya diambil saat dibuka besar atau dicetak. */
+function bacaFoto_(fs, kecil) { return fs.map(function (f) { try { var fl = DriveApp.getFileById(f.id_file), b = null; if (kecil) try { b = fl.getThumbnail(); } catch (x) { b = null; } var mini = !!b; b = b || fl.getBlob(); return { id: f.id, mini: mini, data: 'data:' + b.getContentType() + ';base64,' + Utilities.base64Encode(b.getBytes()) }; } catch (e) { return { id: f.id, data: '' }; } }); }
+function ambilFoto_(u, d) { var lk = lingkup_(u); if (!izin_(u, 'pelaksanaan', 'l') && !izin_(u, 'cetak', 'l') && !izin_(u, 'proposal', 'l')) throw galat_('IZIN', 'Tidak punya izin melihat foto.'); return bacaFoto_((d.ids || []).slice(0, 12).map(function (i) { return DB.ambil('foto', i); }).filter(function (f) { return f && (!lk || lk[f.id_program]); }), d.kecil); }
 function buangFoto_(fs) { fs.forEach(function (f) { try { DriveApp.getFileById(f.id_file).setTrashed(true); } catch (e) { /* sudah tidak ada */ } }); }
 function ubahFoto_(u, d) {
   (d.urut || []).forEach(function (o) { var f = DB.ambil('foto', o.id); if (f) { wajib_(u, 'pelaksanaan', 'u'); programSaya_(u, f.id_program); DB.ubah('foto', o.id, { urut: o.urut, jenis: o.jenis, tgl: tgl_(o.tgl) ? o.tgl : undefined }); } });
@@ -410,7 +411,7 @@ function portalUbah_(d) {
 function portalPJ_(d) { var p = portalProgram_(d.t, true); DB.ubah('program', p.id, { pj_nama: String(d.nama || '').slice(0, 100), pj_jabatan: String(d.jabatan || '').slice(0, 100) }); return { portal: portalAmbil_(d) }; }
 /* Foto boleh diunggah sampai link dikunci, karena pelatihan berjalan setelah batas pengisian peserta. */
 function portalFoto_(d) { var p = portalProgram_(d.t); if (p.kunci || p.link !== 'Terbuka') throw galat_('LINK', 'Link sudah ditutup atau dikunci.'); if (DB.cari('foto', function (f) { return f.id_program === p.id; }).length >= 400) throw galat_('VALIDASI', 'Jumlah foto program ini sudah maksimal.'); if (d.id_peserta) { var ps = DB.ambil('peserta', d.id_peserta); if (!ps || ps.id_program !== p.id) throw galat_('VALIDASI', 'Peserta tidak ditemukan.'); } var f = simpanFoto_('LPK', p, d); return { id: f.id, kategori: f.kategori, jenis: f.jenis, tgl: f.tgl, id_peserta: f.id_peserta }; }
-function portalAmbilFoto_(d) { var p = portalProgram_(d.t); return bacaFoto_((d.ids || []).slice(0, 12).map(function (i) { return DB.ambil('foto', i); }).filter(function (f) { return f && f.id_program === p.id; })); }
+function portalAmbilFoto_(d) { var p = portalProgram_(d.t); return bacaFoto_((d.ids || []).slice(0, 12).map(function (i) { return DB.ambil('foto', i); }).filter(function (f) { return f && f.id_program === p.id; }), d.kecil); }
 
 /* ===== Data.gs ===== */
 /* =====================================================================
@@ -606,6 +607,8 @@ function hapusPengguna_(u, d) { if (d.id === u.id) throw galat_('VALIDASI', 'Tid
 
 /* ---------- Daftar aksi. tulis = memakai kunci & transaksi; publik = tanpa login; super = hanya superadmin ---------- */
 var AKSI = {
+  /* Dipanggil halaman masuk: tulisan layar dari Studio, sekaligus menyiapkan data di cache. */
+  publik: { publik: 1, fn: function () { try { panaskan_(TABEL_BOOT); } catch (e) { /* hanya percepatan */ } return { teks_app: atur_('teks_app') || '' }; } },
   masuk: { publik: 1, fn: masukAkun_ }, keluar: { bebas: 1, fn: function (u) { CacheService.getScriptCache().put('kel_' + u.tk, '1', 21600); } }, gantiSandi: { bebas: 1, tulis: 1, fn: gantiSandi_ },
   bootstrap: { bebas: 1, fn: function (u, d) { return d.rev && d.rev === versi_('data') ? { sama: true } : boot_(u); } },
   simpan: { tulis: 1, fn: simpan_ }, simpanPeserta: { tulis: 1, fn: simpanPeserta_ }, resetData: { tulis: 1, super: 1, fn: resetData_ },
